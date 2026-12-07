@@ -1,8 +1,8 @@
-/* Core: stated assumptions, small maths, ridge fits, held-out tests and the term chooser (all scripts share one scope). */
+/* Core: assumptions, small maths, ridge fits, held-out tests, term chooser (all scripts share one scope). */
 'use strict';
 
 const SCENARIO = { deposit: 10000, share: 0.1, months: 12, billRate: 0.04 };
-const UNDATED_MONTHS = 24;
+const UNDATED_MONTHS = 20; // age when listed_at is missing: about the dated median
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const sum = (a) => a.reduce((s, x) => s + x, 0);
@@ -67,7 +67,7 @@ function heldOut(items, k, fit, miss, loss) {
   for (let f = 0; f < k; f++) kFold.push({ train: ids.filter((i) => i % k !== f), test: ids.filter((i) => i % k === f) });
   for (let s = start; s < n; s += step) forward.push({ train: oldest.slice(0, s), test: oldest.slice(s, s + step) });
   const go = (folds) => { const misses = [];
-    for (const { train, test } of folds) { const m = fit(train.map((i) => items[i])); for (const i of test) misses.push(miss(m, items[i])); }
+    for (const { train, test } of folds) { const m = fit(train.map((i) => items[i])); for (const i of test) { const e = miss(m, items[i]); if (e != null) misses.push(e); } }
     return [mean(misses.map(loss)), misses]; };
   const [[cv, misses], [wf, wfMisses]] = [kFold, forward].map(go);
   return { cv, wf, misses, wfMisses };
@@ -90,5 +90,5 @@ function chooseTerms(terms, test) {
 /** A row's prediction as multiplying factors: the intercept and each term's share. */
 const factorParts = (fit, f) => { const x = fit.d.row(f), { b } = fit, factor = (key, v) => ({ key, factor: round(Math.exp(v), 4) });
   return [factor('base', b[0]), ...fit.d.spans.map(({ key, from, to }) => factor(key, sum(x.slice(from, to).map((c, i) => c * b[from + i]))))]; };
-/** mulberry32: a seeded stream, so every run draws the same numbers. */
+// mulberry32
 const seeded = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
